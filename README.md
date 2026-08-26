@@ -17,6 +17,7 @@ It exists to satisfy three App Store / AdMob requirements that the app itself ca
 ├── CNAME              → inventoryscanx.com (GitHub Pages custom domain)
 ├── .nojekyll          → serve files verbatim, no Jekyll processing
 ├── app-ads.txt        → AdMob publisher authorization
+├── robots.txt         → crawler policy (allow all; keeps app-ads.txt fetchable)
 ├── index.html         → landing page
 ├── assets/style.css   → shared styles (light + dark, app palette)
 ├── privacy/index.html → /privacy
@@ -47,18 +48,26 @@ Repo → **Settings → Pages** → Source: *Deploy from a branch* → branch `m
 Set **Custom domain** to `inventoryscanx.com`. Leave **Enforce HTTPS** unchecked until the
 certificate is issued (a few minutes to an hour), then check it.
 
-### 3. Point DNS at GitHub
+### 3. Point DNS at GitHub — ✅ DONE (verified 2026-08-13)
 
-DNS is managed at **GoDaddy** (nameservers `ns23/ns24.domaincontrol.com`). The apex currently
-points at the GoDaddy Website Builder — replace those two A records with GitHub's four:
+DNS is managed at **GoDaddy** (nameservers `ns23/ns24.domaincontrol.com`). The apex's four
+A records are live and resolving to GitHub Pages:
 
 ```
 A      @      185.199.108.153
 A      @      185.199.109.153
 A      @      185.199.110.153
 A      @      185.199.111.153
-CNAME  www    cesartru88.github.io
 ```
+
+**`www` is already handled — do not add a second record.** It resolves as
+`CNAME www → inventoryscanx.com`, which follows the apex A records above; GitHub then 301s
+`www` to the apex (verified). GitHub's docs suggest `CNAME www → cesartru88.github.io`
+instead, whose only advantage is surviving a change of GitHub's Pages IPs without an edit —
+but the apex needs hardcoded A records regardless, so that edit would be needed anyway and
+the gain is nil here. A name can hold only one CNAME, so switching would mean *replacing*
+the working record, not adding to it. **Leave it alone**: any DNS change restarts GitHub's
+domain verification, and with it the HTTPS certificate provisioning below.
 
 **This does not affect email.** The apex has no MX or TXT records; the Resend setup for
 transactional mail lives entirely under `send.mail.inventoryscanx.com`,
@@ -66,13 +75,43 @@ transactional mail lives entirely under `send.mail.inventoryscanx.com`,
 are touched. The only thing lost is the unedited GoDaddy Website Builder placeholder page —
 cancel that plan if it's being paid for.
 
-### 4. Verify
+### 4. HTTPS — ✅ DONE (verified 2026-08-13)
+
+Let's Encrypt certificate issued for the apex (`subject: CN=inventoryscanx.com`, verify ok)
+and **Enforce HTTPS is on** — `http://inventoryscanx.com` 301s to `https://inventoryscanx.com/`.
+
+### 5. Verify — ✅ all passing over HTTPS (2026-08-13)
+
+| URL | Result |
+|---|---|
+| `https://inventoryscanx.com/privacy` | 301 → `/privacy/` → **200** `text/html` |
+| `https://inventoryscanx.com/support` | 301 → `/support/` → **200** `text/html` |
+| `https://inventoryscanx.com/app-ads.txt` | **200** `text/plain`, correct `pub-` line |
+| `https://inventoryscanx.com/robots.txt` | **200** `text/plain`, allows all crawlers |
+
+The 301s are directory-index normalization (pages live in directories, see *Layout*) and are
+expected. Re-run after any content change:
 
 ```sh
-curl -sI https://inventoryscanx.com/privacy    | head -1   # expect 200
-curl -sI https://inventoryscanx.com/support    | head -1   # expect 200
-curl -s   https://inventoryscanx.com/app-ads.txt           # expect the pub- line, as text/plain
+curl -sIL https://inventoryscanx.com/privacy | grep -E "^HTTP"   # expect a final 200
+curl -sIL https://inventoryscanx.com/support | grep -E "^HTTP"   # expect a final 200
+curl -s    https://inventoryscanx.com/app-ads.txt                # expect the pub- line, as text/plain
+curl -s    https://inventoryscanx.com/robots.txt                 # expect the allow-all policy, as text/plain
 ```
+
+#### Known gap: `www` is not covered by the certificate
+
+The issued certificate's SAN holds **only** `DNS:inventoryscanx.com`, so
+`https://www.inventoryscanx.com` fails hostname verification. Over plain HTTP `www` still
+301s to the apex correctly — the gap is TLS only.
+
+**Not an App Store blocker** (the submitted URLs are all apex), but a visitor who types
+`www.` gets a browser security warning. The fix is the record change that was deliberately
+deferred in step 3 while the certificate was provisioning: at GoDaddy, **replace**
+`CNAME www → inventoryscanx.com` with `CNAME www → cesartru88.github.io`. That is the form
+GitHub documents, and it lets GitHub validate `www` and re-issue the certificate covering
+both names. Doing it now is safe — the apex certificate already exists and the apex records
+are untouched. A name can hold only one CNAME, so this is a replacement, never an addition.
 
 ## Before submitting to the App Store
 

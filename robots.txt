@@ -1,0 +1,15 @@
+# Allow all crawlers full access to the site.
+User-agent: *
+Disallow:
+
+# AdMob / Ad Manager app-ads.txt crawler.
+# Must be able to fetch https://inventoryscanx.com/app-ads.txt
+# https://support.google.com/admob/answer/9679128
+User-agent: Google-adstxt
+Disallow:
+
+User-agent: Mediapartners-Google
+Disallow:
+
+User-agent: Googlebot
+Disallow:
